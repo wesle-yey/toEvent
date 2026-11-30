@@ -1,0 +1,9 @@
+on:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: build-test
+        run: echo "Esse é um teste de CI"
