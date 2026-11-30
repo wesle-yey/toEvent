@@ -4,17 +4,9 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    #strategy:
-      #matrix:
-        #mongodb-version: ['6.0', '7.0', '8.0']
     steps:
     - name: Git checkout
       uses: actions/checkout@v7
-
-    #- name: Start MongoDB
-      #uses: supercharge/mongodb-github-action@1.12.1
-      #with:
-        #mongodb-version: ${{ matrix.mongodb-version }}
 
     - name: Setup java
       uses: actions/setup-java@v6
