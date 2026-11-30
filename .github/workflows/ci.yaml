@@ -23,4 +23,5 @@ jobs:
         distribution: 'temurin'
         cache: maven
   
-    - run: ./mvnw test
+    - name: Run tests
+      run: ./mvnw test
