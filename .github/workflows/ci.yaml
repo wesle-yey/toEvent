@@ -1,6 +1,11 @@
 name: toEvent CI
-on:
+on: 
   push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
 
 jobs: 
   backend:
