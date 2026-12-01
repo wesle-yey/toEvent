@@ -8,7 +8,7 @@ export function ProtectedRoute({ children }) {
   useEffect(() => {
     let active = true;
 
-    api.get('/api/users')
+    api.get('/api/users') 
       .then(() => {
         if (active) setStatus('authenticated');
       })
