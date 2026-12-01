@@ -17,3 +17,28 @@ jobs:
   
     - name: Run tests
       run: ./mvnw test
+  
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend
+    steps:
+    - name: Git checkout
+      uses: actions/checkout@v7
+
+    - name: Setup node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24.16.0
+        package-manager-cache: true
+        cache-dependency-path: '.\'
+
+    - name: Install dependencies
+      run: npm ci
+    
+    - name: Lint
+      run: npm Lint
+
+    - name: build
+      run: npm run build
