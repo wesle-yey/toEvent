@@ -38,7 +38,7 @@ class TokenServiceTest {
         TokenService service = newService();
         String token = service.generateToken(newUser());
 
-        assertEquals("ana@example.com", service.validateToken(token));
+        assertEquals("ansfdga@example.com", service.validateToken(token));
     }
 
     private void assertExpiresInTwoHours() {
