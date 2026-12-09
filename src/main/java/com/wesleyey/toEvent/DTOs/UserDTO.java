@@ -1,6 +1,7 @@
 package com.wesleyey.toEvent.DTOs;
 
 
+import com.wesleyey.toEvent.validation.MaxUtf8Bytes;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -18,8 +19,11 @@ public class UserDTO {
     @Email(message = "Insira um email válido.")
     String email;
 
+    // O BCrypt recusa mais de 72 bytes: o @Size limita os caracteres e o @MaxUtf8Bytes
+    // garante o limite em bytes quando a senha tem acentos ou emojis
     @NotBlank(message = "A senha é obrigatória.")
-    @Size(min = 8, message = "A senha deve conter no mínimo 8 dígitos.")
+    @Size(min = 8, max = 64, message = "A senha deve conter entre {min} e {max} caracteres.")
+    @MaxUtf8Bytes(value = 72, message = "A senha é longa demais. Use menos caracteres especiais ou emojis.")
     String password;
 
 public UserDTO(@NotBlank String name,
