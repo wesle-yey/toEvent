@@ -187,6 +187,7 @@ export default function Login() {
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Como podemos te chamar?"
                 minLength={3}
+                maxLength={100}
                 required
               />
             </label>
