@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class UserDTO {
     @NotBlank(message = "O nome é obrigatório.")
-    @Size(min = 3, message = "O nome deve conter no mínimo 3 letras.")
+    @Size(min = 3, max=100, message = "O nome deve conter entre {min} e {max} letras.")
     String name;
 
     @NotBlank(message = "O email é obrigatório.")

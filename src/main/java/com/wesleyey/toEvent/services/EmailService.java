@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -93,7 +94,8 @@ public class EmailService {
         }
     }
 
-    private String buildVerificationEmailHtml(String userName, String verificationUrl) {
+    // Visível no pacote para os testes (EmailServiceTest)
+    String buildVerificationEmailHtml(String userName, String verificationUrl) {
         String name = (userName != null && !userName.isBlank()) ? userName : "Usuário";
         return """
                 <!DOCTYPE html>
@@ -128,6 +130,6 @@ public class EmailService {
                     </div>
                 </body>
                 </html>
-                """.formatted(name, verificationUrl, verificationUrl, verificationUrl);
+                """.formatted(HtmlUtils.htmlEscape(name, "UTF-8"), verificationUrl, verificationUrl, verificationUrl);
     }
 }
