@@ -214,9 +214,10 @@ export default function Login() {
               onChange={(event) => setPassword(event.target.value)}
               placeholder="Sua senha"
               minLength={registering ? 8 : undefined}
+              maxLength={registering ? 64 : undefined}
               required
             />
-            {registering && <small className="field-hint">Use pelo menos 8 caracteres.</small>}
+            {registering && <small className="field-hint">Use de 8 a 64 caracteres.</small>}
           </label>
 
           {error && (
