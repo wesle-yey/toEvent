@@ -147,7 +147,8 @@ public class EmailService {
         }
     }
 
-    private String buildVerificationEmailHtml(String userName, String verificationUrl) {
+    // Visível no pacote para os testes (EmailServiceTest)
+    String buildVerificationEmailHtml(String userName, String verificationUrl) {
         String name = (userName != null && !userName.isBlank()) ? userName : "Usuário";
         return """
                 <!DOCTYPE html>
@@ -182,7 +183,7 @@ public class EmailService {
                     </div>
                 </body>
                 </html>
-                """.formatted(HtmlUtils.htmlEscape(name), verificationUrl, verificationUrl, verificationUrl);
+                """.formatted(HtmlUtils.htmlEscape(name, "UTF-8"), verificationUrl, verificationUrl, verificationUrl);
     }
 
     private String buildPasswordResetEmailHtml(String userName, String resetUrl) {

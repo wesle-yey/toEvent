@@ -1,0 +1,50 @@
+name: toEvent CI
+on: 
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs: 
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Git checkout
+      uses: actions/checkout@v7
+
+    - name: Setup java
+      uses: actions/setup-java@v6
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+        cache: maven
+  
+    - name: Run tests
+      run: ./mvnw test
+  
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend
+    steps:
+    - name: Git checkout
+      uses: actions/checkout@v7
+
+    - name: Setup node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24.16.0
+        cache: npm
+        cache-dependency-path: './frontend/package-lock.json'
+
+    - name: Install dependencies
+      run: npm ci
+    
+    - name: Lint
+      run: npm run lint
+
+    - name: Build
+      run: npm run build

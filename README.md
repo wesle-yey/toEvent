@@ -1,4 +1,5 @@
 # toEvent
+[![toEvent CI](https://github.com/wesle-yey/toEvent/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/wesle-yey/toEvent/actions/workflows/ci.yaml)
 
 Aplicação web para organizar eventos pessoais. O projeto reúne uma interface React e uma API REST em Spring Boot, com MongoDB para persistência e autenticação por JWT.
 
