@@ -43,8 +43,13 @@ public class ProxySecretFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        // /health e / ficam abertos para o health check do Render
-        return expectedSecret == null || !request.getRequestURI().startsWith("/api/");
+        // /health e / ficam abertos para o health check do Render;
+        // webhooks e dispatch usam assinatura própria/segredo de cron e podem ser chamados diretamente
+        String uri = request.getRequestURI();
+        if (expectedSecret == null || !uri.startsWith("/api/")) {
+            return true;
+        }
+        return uri.startsWith("/api/payments/webhooks/") || uri.equals("/api/notifications/dispatch");
     }
 
     @Override

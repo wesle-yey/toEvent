@@ -5,12 +5,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
@@ -19,12 +23,14 @@ public class EmailService {
 
     private static final Logger logger = LoggerFactory.getLogger(EmailService.class);
     private static final String BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
 
     private final String brevoApiKey;
     private final String senderEmail;
     private final String senderName;
     private final String frontendUrl;
-    private final HttpClient httpClient;
+    private volatile HttpClient httpClient;
     private final ObjectMapper objectMapper;
 
     public EmailService(
@@ -37,26 +43,74 @@ public class EmailService {
         this.senderName = (senderName != null && !senderName.isBlank()) ? senderName.trim() : "toEvent";
         this.frontendUrl = frontendUrl.endsWith("/") ? frontendUrl.substring(0, frontendUrl.length() - 1) : frontendUrl;
         this.objectMapper = new ObjectMapper();
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
-                .build();
+    }
+
+    private HttpClient getHttpClient() {
+        HttpClient client = this.httpClient;
+        if (client == null) {
+            synchronized (this) {
+                client = this.httpClient;
+                if (client == null) {
+                    client = HttpClient.newBuilder()
+                            .connectTimeout(Duration.ofSeconds(10))
+                            .build();
+                    this.httpClient = client;
+                }
+            }
+        }
+        return client;
     }
 
     public void sendVerificationEmail(String toEmail, String userName, String token) {
         String verificationUrl = frontendUrl + "/verify-email?token=" + token;
+        String htmlContent = buildVerificationEmailHtml(userName, verificationUrl);
+        sendBrevoEmail(
+                toEmail,
+                userName,
+                "Confirme seu e-mail - toEvent",
+                htmlContent,
+                "Link de ativação: " + verificationUrl
+        );
+    }
 
+    public void sendPasswordResetEmail(String toEmail, String userName, String token) {
+        String resetUrl = frontendUrl + "/reset-password?token=" + token;
+        String htmlContent = buildPasswordResetEmailHtml(userName, resetUrl);
+        sendBrevoEmail(
+                toEmail,
+                userName,
+                "Redefinição de senha - toEvent",
+                htmlContent,
+                "Link de redefinição: " + resetUrl
+        );
+    }
+
+    public void sendEventReminderEmail(String toEmail, String userName, String eventName,
+                                       LocalDate eventDate, LocalTime eventTime, String optOutToken) {
+        String dashboardUrl = frontendUrl + "/dashboard";
+        String optOutUrl = frontendUrl + "/opt-out?token=" + optOutToken;
+        String htmlContent = buildReminderEmailHtml(userName, eventName, eventDate, eventTime, dashboardUrl, optOutUrl);
+        sendBrevoEmail(
+                toEmail,
+                userName,
+                "Lembrete de evento: " + eventName + " - toEvent",
+                htmlContent,
+                "Lembrete para evento '" + eventName + "' em " + eventDate + " (opt-out: " + optOutUrl + ")"
+        );
+    }
+
+    private void sendBrevoEmail(String toEmail, String userName, String subject, String htmlContent, String devDetail) {
         if (brevoApiKey.isEmpty() || senderEmail.isEmpty()) {
             logger.info("==================================================================");
             logger.info("[DEV/TEST] BREVO_API_KEY ou BREVO_SENDER_EMAIL não configurados. Simulação de envio:");
             logger.info("Destinatário: {}", toEmail);
-            logger.info("Link de ativação: {}", verificationUrl);
+            logger.info("Assunto: {}", subject);
+            logger.info("{}", devDetail);
             logger.info("==================================================================");
             return;
         }
 
         try {
-            String htmlContent = buildVerificationEmailHtml(userName, verificationUrl);
-
             Map<String, Object> payload = Map.of(
                     "sender", Map.of(
                             "name", senderName,
@@ -66,7 +120,7 @@ public class EmailService {
                             "email", toEmail,
                             "name", (userName != null && !userName.isBlank()) ? userName : "Usuário"
                     )),
-                    "subject", "Confirme seu e-mail - toEvent",
+                    "subject", subject,
                     "htmlContent", htmlContent
             );
 
@@ -81,15 +135,15 @@ public class EmailService {
                     .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                     .build();
 
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = getHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
 
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                logger.info("E-mail de confirmação enviado com sucesso para {} via Brevo HTTP API. Status: {}", toEmail, response.statusCode());
+                logger.info("E-mail '{}' enviado com sucesso para {} via Brevo HTTP API. Status: {}", subject, toEmail, response.statusCode());
             } else {
-                logger.error("Falha ao enviar e-mail via Brevo HTTP API para {}. Status: {}, Resposta: {}", toEmail, response.statusCode(), response.body());
+                logger.error("Falha ao enviar e-mail '{}' via Brevo HTTP API para {}. Status: {}, Resposta: {}", subject, toEmail, response.statusCode(), response.body());
             }
         } catch (Exception ex) {
-            logger.error("Erro inesperado ao enviar e-mail via Brevo HTTP API para {}: {}", toEmail, ex.getMessage(), ex);
+            logger.error("Erro inesperado ao enviar e-mail '{}' via Brevo HTTP API para {}: {}", subject, toEmail, ex.getMessage(), ex);
         }
     }
 
@@ -128,6 +182,76 @@ public class EmailService {
                     </div>
                 </body>
                 </html>
-                """.formatted(name, verificationUrl, verificationUrl, verificationUrl);
+                """.formatted(HtmlUtils.htmlEscape(name), verificationUrl, verificationUrl, verificationUrl);
+    }
+
+    private String buildPasswordResetEmailHtml(String userName, String resetUrl) {
+        String name = (userName != null && !userName.isBlank()) ? userName : "Usuário";
+        return """
+                <!DOCTYPE html>
+                <html lang="pt-BR">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Redefinição de senha</title>
+                </head>
+                <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b;">
+                    <div style="max-width: 560px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; padding: 32px; border: 1px solid #e2e8f0;">
+                        <h2 style="margin-top: 0; color: #0f172a;">Olá, %s!</h2>
+                        <p style="font-size: 15px; line-height: 1.6; color: #475569;">
+                            Recebemos um pedido para redefinir a senha da sua conta no <strong>toEvent</strong>. Clique abaixo para escolher uma nova senha:
+                        </p>
+                        <div style="text-align: center; margin: 28px 0;">
+                            <a href="%s" style="background-color: #bdeacb; color: #264832; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: 600; font-size: 15px; display: inline-block;">
+                                Redefinir senha
+                            </a>
+                        </div>
+                        <p style="font-size: 13px; color: #64748b;">
+                            Este link expira em 1 hora. Se não foi você quem pediu, ignore este e-mail.
+                        </p>
+                    </div>
+                </body>
+                </html>
+                """.formatted(HtmlUtils.htmlEscape(name), resetUrl);
+    }
+
+    private String buildReminderEmailHtml(String userName, String eventName, LocalDate eventDate,
+                                          LocalTime eventTime, String dashboardUrl, String optOutUrl) {
+        String name = (userName != null && !userName.isBlank()) ? userName : "Usuário";
+        String formattedDate = eventDate != null ? eventDate.format(DATE_FORMATTER) : "";
+        String timeSuffix = eventTime != null ? " às " + eventTime.format(TIME_FORMATTER) : "";
+        return """
+                <!DOCTYPE html>
+                <html lang="pt-BR">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Lembrete de evento</title>
+                </head>
+                <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b;">
+                    <div style="max-width: 560px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; padding: 32px; border: 1px solid #e2e8f0;">
+                        <p style="color: #166534; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 8px;">Lembrete toEvent</p>
+                        <h2 style="margin-top: 0; color: #0f172a;">Olá, %s!</h2>
+                        <p style="font-size: 15px; line-height: 1.6; color: #475569;">
+                            O evento <strong>%s</strong> está marcado para <strong>%s%s</strong>.
+                        </p>
+                        <div style="text-align: center; margin: 28px 0;">
+                            <a href="%s" style="background-color: #bdeacb; color: #264832; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: 600; font-size: 15px; display: inline-block;">
+                                Ver meus eventos
+                            </a>
+                        </div>
+                        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0;">
+                        <p style="font-size: 12px; color: #94a3b8; text-align: center; margin: 0;">
+                            Você está recebendo este lembrete porque ativou as notificações no toEvent. Não quer mais receber? <a href="%s" style="color: #64748b;">Desativar notificações</a>.
+                        </p>
+                    </div>
+                </body>
+                </html>
+                """.formatted(
+                HtmlUtils.htmlEscape(name),
+                HtmlUtils.htmlEscape(eventName),
+                HtmlUtils.htmlEscape(formattedDate),
+                HtmlUtils.htmlEscape(timeSuffix),
+                dashboardUrl,
+                optOutUrl
+        );
     }
 }

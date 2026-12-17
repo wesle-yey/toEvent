@@ -47,6 +47,10 @@ class UserServiceTest {
     @Mock
     EventRepository eventRepository;
     @Mock
+    com.wesleyey.toEvent.repositories.PushSubscriptionRepository pushSubscriptionRepository;
+    @Mock
+    com.wesleyey.toEvent.repositories.PaymentTransactionRepository paymentTransactionRepository;
+    @Mock
     PasswordEncoder encoder;
     @Mock
     com.wesleyey.toEvent.services.EmailService emailService;
@@ -341,6 +345,60 @@ class UserServiceTest {
         when(repo.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         assertFalse(service.verifyEmail("link-token", null).autoLogin());
+    }
+
+    @Test
+    void updatePreferences_updatesNotificationOptOutAndTimezone() {
+        User user = new User("Ana", "ana@example.com", "hash");
+        user.setId("u1");
+        user.setPremium(true);
+        when(repo.findById("u1")).thenReturn(Optional.of(user));
+        when(repo.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var dto = new com.wesleyey.toEvent.DTOs.UserPreferencesDTO("Ana Silva", false, true, 3, "America/Manaus");
+        UserResponseDTO updated = service.updatePreferences("u1", dto);
+
+        assertEquals("Ana Silva", updated.name());
+        assertFalse(updated.pushNotificationsEnabled());
+        assertTrue(updated.emailNotificationsEnabled());
+        assertEquals(3, updated.defaultReminderDaysBefore());
+        assertEquals("America/Manaus", updated.timezone());
+    }
+
+    @Test
+    void updatePreferences_freeUserCannotSetEarlyReminder() {
+        User user = new User("Ana", "ana@example.com", "hash");
+        user.setId("u1");
+        when(repo.findById("u1")).thenReturn(Optional.of(user));
+
+        var dto = new com.wesleyey.toEvent.DTOs.UserPreferencesDTO("Ana", false, true, 3, "America/Sao_Paulo");
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                com.wesleyey.toEvent.exception.PremiumFeatureRequiredException.class,
+                () -> service.updatePreferences("u1", dto));
+        verify(repo, never()).save(any(User.class));
+    }
+
+    @Test
+    void requestAndResetPassword_updatesPasswordAndClearsToken() {
+        User user = new User("Ana", "ana@example.com", "old-hash");
+        user.setEmailVerified(true);
+        when(repo.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
+        when(emailQuotaService.tryReserveSend()).thenReturn(true);
+
+        service.requestPasswordReset("ana@example.com");
+
+        assertNotNull(user.getPasswordResetToken());
+        verify(emailService).sendPasswordResetEmail("ana@example.com", "Ana", user.getPasswordResetToken());
+
+        when(repo.findByPasswordResetToken(user.getPasswordResetToken())).thenReturn(Optional.of(user));
+        when(encoder.encode("novaSenha123")).thenReturn("new-hash");
+
+        service.resetPassword(user.getPasswordResetToken(), "novaSenha123");
+
+        assertEquals("new-hash", user.getPassword());
+        assertNull(user.getPasswordResetToken());
+        assertNull(user.getPasswordResetTokenExpiresAt());
     }
 
     private User pendingWithLinkFromBrowser(String browserCode) {

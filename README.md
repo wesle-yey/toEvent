@@ -2,16 +2,20 @@
 
 Aplicação web para organizar eventos pessoais. O projeto reúne uma interface React e uma API REST em Spring Boot, com MongoDB para persistência e autenticação por JWT.
 
-> **Status:** MVP em desenvolvimento. Cadastro com confirmação de e-mail, login e gerenciamento de eventos estão implementados. A página Premium é apenas demonstrativa: ainda não há compra, upgrade ou cobrança.
+> **Status:** Em evolução ativa. Cadastro com confirmação de e-mail, redefinição de senha, gerenciamento de eventos, notificações push/e-mail com modelo opt-in e fluxo de pagamento Premium (Stripe, Mercado Pago/Pix e modo demonstração) implementados.
 
 ## Funcionalidades
 
 - Cadastro com confirmação de e-mail (link válido por 24 horas, com reenvio) e login automático ao confirmar.
+- Recuperação de senha por e-mail (`/forgot-password` e `/reset-password`) e alteração de senha na conta.
 - Bloqueio de cadastro com e-mails temporários/descartáveis.
 - Login permitido apenas para contas com e-mail confirmado.
-- Criação, consulta, edição e exclusão de eventos com data e descrição.
+- Criação, consulta, edição e exclusão de eventos com data, horário opcional, busca e filtro.
 - Eventos associados à conta autenticada.
-- Limite de cinco eventos para contas não Premium.
+- Limite de cinco eventos para contas não Premium; eventos ilimitados no plano Premium.
+- Notificações Web Push (VAPID / RFC 8291) e fallback por e-mail em modelo **opt-in** (desativadas por padrão; o usuário ativa push e/ou e-mail nas configurações, com desativação global, por evento e link de opt-out nos e-mails).
+- Lembretes antecipados (1, 3 ou 7 dias antes) disponíveis apenas no plano Premium; contas gratuitas recebem lembrete no dia do evento.
+- Assinatura Premium (Mensal, Anual e Vitalício) via Stripe (Cartão), Mercado Pago (Pix com QR Code e Checkout Pro) ou modo demonstração local, com validação de webhooks assinados.
 - Interface responsiva em português.
 
 ## Tecnologias
@@ -144,15 +148,34 @@ O token também é devolvido no corpo da resposta e aceito no cabeçalho `Author
 | `POST` | `/api/auth/register` | Cria uma conta (`name`, `email`, `password`) e envia o e-mail de confirmação. Se o e-mail já tiver uma conta **não confirmada**, substitui nome e senha e envia um novo link. |
 | `POST` | `/api/auth/verify-email` | Confirma o e-mail (`token` do link). Só entra automaticamente (`autoLogin: true`) no navegador que pediu o link; em outro, é preciso fazer login. |
 | `POST` | `/api/auth/resend-verification` | Reenvia o link de confirmação (`email`). Responde igual exista ou não a conta. |
+| `POST` | `/api/auth/forgot-password` | Solicita link de redefinição de senha (`email`). |
+| `POST` | `/api/auth/reset-password` | Redefine a senha usando o `token` recebido por e-mail. |
 | `POST` | `/api/auth/login` | Autentica (`email`, `password`) e define o cookie de sessão. Retorna `403` com `EMAIL_NOT_VERIFIED` se o e-mail não foi confirmado. |
 | `POST` | `/api/auth/logout` | Encerra a sessão limpando o cookie. |
-| `GET` | `/api/users` | Retorna os dados da conta autenticada. |
-| `DELETE` | `/api/users` | Exclui a conta autenticada. |
+| `GET` | `/api/users` | Retorna os dados da conta autenticada, status Premium e preferências de notificação. |
+| `PUT` | `/api/users/preferences` | Atualiza nome, fuso horário, antecedência padrão (Premium) e preferências opt-in de push/e-mail. |
+| `PUT` | `/api/users/password` | Altera a senha da conta autenticada. |
+| `DELETE` | `/api/users` | Exclui a conta autenticada, eventos, inscrições push e histórico de pagamentos. |
 | `GET` | `/api/events` | Lista os eventos da conta autenticada. |
 | `GET` | `/api/events/{eventId}` | Consulta um evento da conta autenticada. |
-| `POST` | `/api/events` | Cria um evento (`eventName`, `eventDate`, `description` opcional). |
+| `POST` | `/api/events` | Cria um evento (`eventName`, `eventDate`, `eventTime` opcional, `description`, `notifyEnabled`, `reminderDaysBefore`). |
 | `PUT` | `/api/events/{eventId}` | Atualiza um evento da conta autenticada. |
 | `DELETE` | `/api/events/{eventId}` | Exclui um evento da conta autenticada. |
+| `GET` | `/api/notifications/vapid-public-key` | Retorna a chave pública VAPID para inscrição Web Push. |
+| `GET` | `/api/notifications/status` | Retorna status das notificações e quantidade de dispositivos inscritos. |
+| `POST` | `/api/notifications/push/subscribe` | Registra/atualiza uma inscrição Web Push do navegador. |
+| `DELETE` | `/api/notifications/push/subscribe` | Remove a inscrição Web Push do navegador. |
+| `POST` | `/api/notifications/push/opt-out` | Desativa notificações push na conta autenticada (opt-out). |
+| `POST` | `/api/notifications/test` | Envia uma notificação push de teste para os dispositivos inscritos. |
+| `POST` | `/api/notifications/opt-out` | Desativa lembretes via token assinado (link de opt-out em e-mails). |
+| `POST` | `/api/notifications/dispatch` | Dispara lembretes pendentes (protegido por `X-Cron-Secret`). |
+| `GET` | `/api/payments/plans` | Lista planos Premium e provedores de pagamento ativos. |
+| `POST` | `/api/payments/checkout` | Inicia checkout Stripe, Mercado Pago (Pix/Checkout) ou demonstração. |
+| `POST` | `/api/payments/demo/confirm/{transactionId}` | Confirma pagamento simulado (apenas quando `PAYMENT_DEMO_ENABLED=true`). |
+| `GET` | `/api/payments/history` | Lista histórico de transações da conta autenticada. |
+| `POST` | `/api/payments/cancel-subscription` | Cancela renovação automática da assinatura Premium. |
+| `POST` | `/api/payments/webhooks/stripe` | Webhook assinado do Stripe (`Stripe-Signature`). |
+| `POST` | `/api/payments/webhooks/mercado-pago` | Webhook assinado do Mercado Pago (`x-signature`). |
 
 Use `YYYY-MM-DD` para `eventDate`. As operações de evento verificam a propriedade do recurso para impedir acesso cruzado entre contas.
 
@@ -174,8 +197,9 @@ npm run build
 
 ## Limitações e cuidados antes de produção
 
-- **Premium não está implementado:** a página é ilustrativa, e não há fluxo de assinatura ou forma de alterar o status Premium.
-- **Exclusão de conta:** excluir a conta também exclui os eventos associados ao usuário.
+- **Chaves de pagamento e Web Push:** defina `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` para envio real de Web Push, e `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` e/ou `MERCADO_PAGO_ACCESS_TOKEN` + `MERCADO_PAGO_WEBHOOK_SECRET` para cobrança real. Mantenha `PAYMENT_DEMO_ENABLED=false` em produção.
+- **Agendador em hospedagem serverless/Render:** se o serviço hibernar sem tráfego, configure um cron externo chamando `POST /api/notifications/dispatch` com o cabeçalho `X-Cron-Secret: <CRON_SECRET>`.
+- **Exclusão de conta:** excluir a conta também exclui eventos, inscrições push e histórico de pagamentos associados ao usuário.
 - **Envio de e-mails:** cada conta recebe no máximo 1 link de confirmação por minuto e 5 a cada 24 horas, e o total diário é limitado por `MAIL_DAILY_LIMIT` (contador no MongoDB). Contas não confirmadas são apagadas após 7 dias por um índice TTL do MongoDB. Ainda não há CAPTCHA no cadastro.
 - **Proteção contra abuso:** o rate limit é mantido em memória e não compartilha estado entre instâncias. Por padrão, o IP vem da conexão direta; configure `TRUST_PROXY_HEADERS=true` somente atrás de um proxy confiável que define os cabeçalhos encaminhados. No Render, configure também rate limit compartilhado se escalar para várias instâncias.
 - **Armazenamento de sessão:** o frontend guarda a sessão apenas no cookie `HttpOnly`, não acessível por JavaScript. As alterações autenticadas por cookie validam a origem; ainda assim, evite injeção de conteúdo e adote proteção contra XSS.

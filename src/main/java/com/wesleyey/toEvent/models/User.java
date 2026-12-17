@@ -28,6 +28,29 @@ public class User implements UserDetails {
 
     boolean premium = false;
 
+    private String premiumPlan;
+
+    private String paymentProvider;
+
+    private String paymentCustomerId;
+
+    private String paymentSubscriptionId;
+
+    private Instant premiumActivatedAt;
+
+    private Instant premiumExpiresAt;
+
+    private boolean cancelAtPeriodEnd = false;
+
+    // Preferências de notificação (modelo opt-in: canais desativados por padrão)
+    private boolean pushNotificationsEnabled = false;
+
+    private boolean emailNotificationsEnabled = false;
+
+    private int defaultReminderDaysBefore = 1;
+
+    private String timezone = "America/Sao_Paulo";
+
     private boolean emailVerified = false;
 
     private String verificationToken;
@@ -43,10 +66,18 @@ public class User implements UserDetails {
     private Instant verificationEmailWindowStart;
     private int verificationEmailsInWindow;
 
+    // Recuperação de senha
+    private String passwordResetToken;
+    private Instant passwordResetTokenExpiresAt;
+    private Instant lastPasswordResetEmailAt;
+
     // Contas não confirmadas são apagadas pelo MongoDB (índice TTL) quando esta data passa.
     // Fica nulo depois da confirmação, então contas confirmadas nunca expiram.
     @Indexed(expireAfter = "0s")
     private Instant unverifiedExpiresAt;
+
+    public User() {
+    }
 
     public User(String name, String email, String password) {
         this.name = name;
@@ -89,6 +120,9 @@ public class User implements UserDetails {
     }
 
     public boolean isPremium() {
-        return premium;
+        if (!premium) {
+            return false;
+        }
+        return premiumExpiresAt == null || premiumExpiresAt.isAfter(Instant.now());
     }
 }

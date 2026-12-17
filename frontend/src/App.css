@@ -513,6 +513,275 @@
   gap: 8px;
 }
 
+.field-select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #dce2dc;
+  border-radius: 11px;
+  background: #fff;
+  color: #2e3931;
+  font: inherit;
+  font-size: 14px;
+}
+
+.settings-grid-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e4ebe4;
+  border-radius: 12px;
+  background: #fbfdfb;
+  cursor: pointer;
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: #42895a;
+}
+
+.toggle-row strong {
+  display: block;
+  color: #28372c;
+  font-size: 14px;
+}
+
+.toggle-row small {
+  display: block;
+  margin-top: 2px;
+  color: #778078;
+  font-size: 12px;
+}
+
+.push-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  border: 1px solid #cce7d3;
+  border-radius: 16px;
+  background: #f2fbf5;
+}
+
+.push-banner strong {
+  color: #264832;
+  font-size: 14px;
+}
+
+.push-banner p {
+  margin: 4px 0 0;
+  color: #59645b;
+  font-size: 13px;
+}
+
+.events-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.events-search {
+  flex: 1 1 240px;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1px solid #dce2dc;
+  border-radius: 11px;
+  background: #fff;
+  color: #2e3931;
+  font: inherit;
+  font-size: 14px;
+}
+
+.filter-pills {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #eef2ee;
+}
+
+.filter-pill {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #59645b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-pill.is-active {
+  background: #fff;
+  color: #264832;
+  box-shadow: 0 2px 6px rgba(29, 43, 31, 0.08);
+}
+
+.premium-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background: #dcfce7;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.premium-benefits-card {
+  padding: 24px;
+  border: 1px solid #d5eadb;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #f3fbf5 0%, #ffffff 100%);
+}
+
+.premium-benefits-list {
+  margin: 0;
+  padding-left: 20px;
+  color: #344239;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.plan-card {
+  position: relative;
+  text-align: left;
+  padding: 22px 20px;
+  border: 2px solid #e4ebe4;
+  border-radius: 18px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.plan-card:hover {
+  transform: translateY(-2px);
+}
+
+.plan-card.is-selected {
+  border-color: #42895a;
+  box-shadow: 0 10px 28px rgba(66, 137, 90, 0.14);
+}
+
+.plan-badge {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: #bdeacb;
+  color: #264832;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.plan-card h3 {
+  margin: 0 0 8px;
+  color: #26352a;
+  font-size: 17px;
+}
+
+.plan-price {
+  margin: 0 0 6px;
+  color: #26352a;
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.plan-price small {
+  font-size: 13px;
+  font-weight: 500;
+  color: #778078;
+}
+
+.plan-subtitle {
+  margin: 0;
+  color: #6b756c;
+  font-size: 13px;
+}
+
+.payment-methods-list {
+  display: grid;
+  gap: 10px;
+}
+
+.payment-method-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #dce2dc;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.payment-method-option.is-selected {
+  border-color: #42895a;
+  background: #f5fbf7;
+}
+
+.payment-method-option strong {
+  display: block;
+  color: #26352a;
+  font-size: 14px;
+}
+
+.payment-method-option small {
+  display: block;
+  margin-top: 2px;
+  color: #778078;
+  font-size: 12px;
+}
+
+.pix-box,
+.demo-checkout-box {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 18px;
+  border: 1px solid #cce7d3;
+  border-radius: 14px;
+  background: #f7fcf8;
+}
+
+.pix-box h3,
+.demo-checkout-box h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #26352a;
+}
+
+@media (max-width: 760px) {
+  .plans-grid,
+  .settings-grid-two {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 640px) {
   .auth-card {
     padding: 30px 23px;

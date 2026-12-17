@@ -1,6 +1,7 @@
 package com.wesleyey.toEvent;
 
 import com.auth0.jwt.JWT;
+import com.wesleyey.toEvent.exception.InvalidTokenException;
 import com.wesleyey.toEvent.models.User;
 import com.wesleyey.toEvent.services.TokenService;
 import org.junit.jupiter.api.AfterEach;
@@ -12,6 +13,7 @@ import java.time.Instant;
 import java.util.TimeZone;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TokenServiceTest {
@@ -39,6 +41,15 @@ class TokenServiceTest {
         String token = service.generateToken(newUser());
 
         assertEquals("ana@example.com", service.validateToken(token));
+    }
+
+    @Test
+    void optOutTokenValidatesOnlyForOptOutAndIsRejectedForAuth() {
+        TokenService service = newService();
+        String optOutToken = service.generateOptOutToken("user-1");
+
+        assertEquals("user-1", service.validateOptOutToken(optOutToken));
+        assertThrows(InvalidTokenException.class, () -> service.validateToken(optOutToken));
     }
 
     private void assertExpiresInTwoHours() {

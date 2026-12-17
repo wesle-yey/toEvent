@@ -2,8 +2,10 @@ package com.wesleyey.toEvent.repositories;
 
 import com.wesleyey.toEvent.models.Event;
 import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,4 +22,8 @@ public interface EventRepository extends MongoRepository<Event, String> {
     void deleteByUserId(String userId);
 
     long countByUserId(String userId);
+
+    // Inclui documentos legados sem o campo notifyEnabled (ativo por padrão por evento)
+    @Query("{ 'notifyEnabled': { $ne: false }, 'eventDate': { $gte: ?0, $lte: ?1 } }")
+    List<Event> findUpcomingNotifiableEvents(LocalDate start, LocalDate end);
 }

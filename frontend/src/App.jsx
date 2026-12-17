@@ -3,8 +3,10 @@ import './App.css'
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Login from './pages/Login';
 import VerifyEmail from './pages/VerifyEmail';
+import OptOut from './pages/OptOut';
 import Dashboard from './pages/Dashboard';
 import Premium from './pages/Premium';
+import Settings from './pages/Settings';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import NotFound from './pages/NotFound';
 import Logout from './pages/Logout';
@@ -16,6 +18,7 @@ function App() {
         {/* Rotas Públicas */}
         <Route path="/login" element={<Login />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/opt-out" element={<OptOut />} />
 
         {/* Rotas Privadas (Protegidas por JWT) */}
         <Route
@@ -31,6 +34,14 @@ function App() {
           element={
             <ProtectedRoute>
               <Premium />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/settings"
+          element={
+            <ProtectedRoute>
+              <Settings />
             </ProtectedRoute>
           }
         />

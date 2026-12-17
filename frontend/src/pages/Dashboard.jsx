@@ -1,6 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import {
+  getBrowserPermission,
+  isPushSupported,
+  subscribeBrowserPush,
+} from '../services/pushNotifications';
 
 function formatEventDate(value) {
   if (!value) return 'Data não informada';
@@ -18,31 +23,50 @@ function formatEventDate(value) {
 const FREE_EVENT_LIMIT = 5;
 
 export default function Dashboard() {
+  const [user, setUser] = useState(null);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState('');
+
   const [showEventForm, setShowEventForm] = useState(false);
   const [editingEventId, setEditingEventId] = useState(null);
   const [eventName, setEventName] = useState('');
   const [eventDate, setEventDate] = useState('');
+  const [eventTime, setEventTime] = useState('');
   const [description, setDescription] = useState('');
+  const [notifyEnabled, setNotifyEnabled] = useState(true);
+  const [reminderDaysBefore, setReminderDaysBefore] = useState('');
   const [saving, setSaving] = useState(false);
   const [deletingEventId, setDeletingEventId] = useState('');
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [dateFilter, setDateFilter] = useState('all'); // 'all' | 'upcoming' | 'past'
+  const [todayIso] = useState(() => new Date().toISOString().slice(0, 10));
+
+  const [pushBannerDismissed, setPushBannerDismissed] = useState(false);
+  const [browserPermission, setBrowserPermission] = useState(() => getBrowserPermission());
+  const [pushFeedback, setPushFeedback] = useState('');
+
   const navigate = useNavigate();
-  const isLimitReached = events.length >= FREE_EVENT_LIMIT;
+  const isPremium = Boolean(user?.premium);
+  const isLimitReached = !isPremium && events.length >= FREE_EVENT_LIMIT;
 
   useEffect(() => {
     let active = true;
 
-    async function fetchEvents() {
+    async function fetchData() {
       try {
-        const response = await api.get('/api/events');
-        if (!Array.isArray(response.data)) {
+        const [eventsRes, userRes] = await Promise.all([
+          api.get('/api/events'),
+          api.get('/api/users'),
+        ]);
+        if (!Array.isArray(eventsRes.data)) {
           throw new Error('A resposta da API de eventos está em um formato inválido.');
         }
         if (active) {
-          setEvents(response.data);
+          setEvents(eventsRes.data);
+          setUser(userRes.data);
           setError('');
         }
       } catch (requestError) {
@@ -57,17 +81,41 @@ export default function Dashboard() {
       }
     }
 
-    fetchEvents();
+    fetchData();
     return () => {
       active = false;
     };
   }, [loadAttempt]);
 
+  const filteredEvents = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    return [...events]
+      .filter((item) => {
+        if (dateFilter === 'upcoming' && item.eventDate && item.eventDate < todayIso) {
+          return false;
+        }
+        if (dateFilter === 'past' && (!item.eventDate || item.eventDate >= todayIso)) {
+          return false;
+        }
+        if (query) {
+          const matchesName = (item.eventName || '').toLowerCase().includes(query);
+          const matchesDesc = (item.description || '').toLowerCase().includes(query);
+          return matchesName || matchesDesc;
+        }
+        return true;
+      })
+      .sort((a, b) => (a.eventDate || '').localeCompare(b.eventDate || ''));
+  }, [events, searchQuery, dateFilter, todayIso]);
+
   function handleOpenCreateForm() {
     setEditingEventId(null);
     setEventName('');
     setEventDate('');
+    setEventTime('');
     setDescription('');
+    setNotifyEnabled(true);
+    setReminderDaysBefore('');
     setError('');
     setShowEventForm(true);
   }
@@ -76,7 +124,14 @@ export default function Dashboard() {
     setEditingEventId(item.id);
     setEventName(item.eventName || '');
     setEventDate(item.eventDate || '');
+    setEventTime(item.eventTime ? item.eventTime.slice(0, 5) : '');
     setDescription(item.description || '');
+    setNotifyEnabled(item.notifyEnabled !== false);
+    setReminderDaysBefore(
+      isPremium && item.reminderDaysBefore !== null && item.reminderDaysBefore !== undefined
+        ? String(item.reminderDaysBefore)
+        : '',
+    );
     setError('');
     setShowEventForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -87,7 +142,10 @@ export default function Dashboard() {
     setEditingEventId(null);
     setEventName('');
     setEventDate('');
+    setEventTime('');
     setDescription('');
+    setNotifyEnabled(true);
+    setReminderDaysBefore('');
   }
 
   async function handleSaveEvent(event) {
@@ -95,22 +153,23 @@ export default function Dashboard() {
     setError('');
     setSaving(true);
 
+    const payload = {
+      eventName,
+      description,
+      eventDate,
+      eventTime: eventTime || null,
+      notifyEnabled,
+      reminderDaysBefore: reminderDaysBefore === '' ? null : Number(reminderDaysBefore),
+    };
+
     try {
       if (editingEventId) {
-        const response = await api.put(`/api/events/${encodeURIComponent(editingEventId)}`, {
-          eventName,
-          description,
-          eventDate,
-        });
+        const response = await api.put(`/api/events/${encodeURIComponent(editingEventId)}`, payload);
         setEvents((currentEvents) =>
           currentEvents.map((item) => (item.id === editingEventId ? response.data : item)),
         );
       } else {
-        const response = await api.post('/api/events', {
-          eventName,
-          description,
-          eventDate,
-        });
+        const response = await api.post('/api/events', payload);
         setEvents((currentEvents) => [...currentEvents, response.data]);
       }
       handleCloseForm();
@@ -150,9 +209,41 @@ export default function Dashboard() {
     }
   }
 
+  async function handleActivatePush() {
+    setPushFeedback('');
+    try {
+      const result = await subscribeBrowserPush();
+      setBrowserPermission(getBrowserPermission());
+      if (result.subscribed) {
+        setUser((current) => (current ? { ...current, pushNotificationsEnabled: true } : current));
+        setPushBannerDismissed(true);
+        setPushFeedback('Notificações push ativadas neste navegador!');
+      } else if (result.reason === 'denied') {
+        setPushFeedback('Permissão recusada no navegador. Você ainda pode ativar lembretes por e-mail nas configurações.');
+        setPushBannerDismissed(true);
+      } else if (result.reason === 'vapid_unconfigured') {
+        setPushFeedback('Push configurado em modo local. Em produção, defina as chaves VAPID.');
+        setPushBannerDismissed(true);
+      }
+    } catch {
+      setPushFeedback('Não foi possível ativar as notificações neste navegador.');
+    }
+  }
+
+  function handleDismissPushBanner() {
+    setPushBannerDismissed(true);
+  }
+
   function handleLogout() {
     navigate('/logout');
   }
+
+  const showPushOptInBanner =
+    !loading &&
+    !pushBannerDismissed &&
+    user?.pushNotificationsEnabled !== true &&
+    isPushSupported() &&
+    browserPermission === 'default';
 
   return (
     <main className="dashboard-page">
@@ -161,9 +252,12 @@ export default function Dashboard() {
           <span className="brand-mark" aria-hidden="true">t</span>
           <span>toEvent</span>
         </Link>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Link className="button button-quiet" to="/premium" style={{ color: '#264832' }}>
-            ⭐ Premium
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <Link className="button button-quiet" to="/settings" style={{ textDecoration: 'none' }}>
+            Configurações
+          </Link>
+          <Link className="button button-quiet" to="/premium" style={{ textDecoration: 'none', color: '#264832' }}>
+            ⭐ {isPremium ? 'Meu Premium' : 'Premium'}
           </Link>
           <button className="button button-quiet" type="button" onClick={handleLogout}>
             Sair
@@ -182,14 +276,14 @@ export default function Dashboard() {
                 style={{
                   fontSize: '13px',
                   fontWeight: 600,
-                  color: isLimitReached ? '#92400e' : '#2b5238',
-                  backgroundColor: isLimitReached ? '#fef3c7' : '#eaf6ee',
-                  border: `1px solid ${isLimitReached ? '#fde68a' : '#cce7d3'}`,
+                  color: isPremium ? '#166534' : isLimitReached ? '#92400e' : '#2b5238',
+                  backgroundColor: isPremium ? '#dcfce7' : isLimitReached ? '#fef3c7' : '#eaf6ee',
+                  border: `1px solid ${isPremium ? '#bbf7d0' : isLimitReached ? '#fde68a' : '#cce7d3'}`,
                   borderRadius: '9999px',
                   padding: '3px 10px',
                 }}
               >
-                {events.length}/{FREE_EVENT_LIMIT} gratuitos
+                {isPremium ? `⭐ Premium · ${events.length} eventos` : `${events.length}/${FREE_EVENT_LIMIT} gratuitos`}
               </span>
             </h1>
           </div>
@@ -203,6 +297,32 @@ export default function Dashboard() {
             </button>
           )}
         </div>
+
+        {showPushOptInBanner && (
+          <div className="push-banner" role="region" aria-label="Notificações push">
+            <div>
+              <strong>Quer receber lembretes no navegador?</strong>
+              <p>
+                As notificações estão desativadas por padrão (opt-in). Ative o push neste navegador para receber
+                os avisos dos seus eventos; você pode desativar quando quiser em Configurações.
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button type="button" className="button button-primary" onClick={handleActivatePush}>
+                Ativar notificações
+              </button>
+              <button type="button" className="button button-quiet" onClick={handleDismissPushBanner}>
+                Agora não
+              </button>
+            </div>
+          </div>
+        )}
+
+        {pushFeedback && (
+          <div className="form-message form-message-success" style={{ marginBottom: '18px' }} role="status">
+            {pushFeedback}
+          </div>
+        )}
 
         {isLimitReached && !editingEventId && (
           <div
@@ -298,15 +418,25 @@ export default function Dashboard() {
                 required
               />
             </label>
-            <label className="field">
-              <span>Data</span>
-              <input
-                type="date"
-                value={eventDate}
-                onChange={(event) => setEventDate(event.target.value)}
-                required
-              />
-            </label>
+            <div className="settings-grid-two">
+              <label className="field">
+                <span>Data</span>
+                <input
+                  type="date"
+                  value={eventDate}
+                  onChange={(event) => setEventDate(event.target.value)}
+                  required
+                />
+              </label>
+              <label className="field">
+                <span>Horário <small>(opcional)</small></span>
+                <input
+                  type="time"
+                  value={eventTime}
+                  onChange={(event) => setEventTime(event.target.value)}
+                />
+              </label>
+            </div>
             <label className="field">
               <span>Descrição <small>(opcional)</small></span>
               <textarea
@@ -317,6 +447,48 @@ export default function Dashboard() {
                 maxLength={500}
               />
             </label>
+            <div className="settings-grid-two">
+              <label className="toggle-row" style={{ margin: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={notifyEnabled}
+                  onChange={(e) => setNotifyEnabled(e.target.checked)}
+                />
+                <div>
+                  <strong>Enviar lembrete deste evento</strong>
+                  <small>
+                    Só é enviado se as notificações estiverem ativas na sua conta
+                  </small>
+                </div>
+              </label>
+              <label className="field">
+                <span>Antecedência do lembrete</span>
+                <select
+                  className="field-select"
+                  value={isPremium ? reminderDaysBefore : ''}
+                  onChange={(e) => setReminderDaysBefore(e.target.value)}
+                  disabled={!notifyEnabled || !isPremium}
+                >
+                  <option value="">
+                    Usar padrão da conta ({isPremium ? (user?.defaultReminderDaysBefore ?? 1) : 0}d)
+                  </option>
+                  <option value="0">No dia do evento</option>
+                  {isPremium && (
+                    <>
+                      <option value="1">1 dia antes</option>
+                      <option value="3">3 dias antes</option>
+                      <option value="7">7 dias antes</option>
+                    </>
+                  )}
+                </select>
+                {!isPremium && (
+                  <small className="field-hint">
+                    Lembretes antecipados estão disponíveis no{' '}
+                    <Link to="/premium" style={{ color: '#264832' }}>plano Premium</Link>.
+                  </small>
+                )}
+              </label>
+            </div>
             <div className="event-form-actions">
               <button
                 className="button button-quiet"
@@ -348,6 +520,42 @@ export default function Dashboard() {
           </form>
         )}
 
+        {!loading && events.length > 0 && (
+          <div className="events-toolbar">
+            <input
+              type="search"
+              className="events-search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar por nome ou descrição..."
+              aria-label="Buscar eventos"
+            />
+            <div className="filter-pills" role="group" aria-label="Filtrar eventos por data">
+              <button
+                type="button"
+                className={`filter-pill ${dateFilter === 'all' ? 'is-active' : ''}`}
+                onClick={() => setDateFilter('all')}
+              >
+                Todos
+              </button>
+              <button
+                type="button"
+                className={`filter-pill ${dateFilter === 'upcoming' ? 'is-active' : ''}`}
+                onClick={() => setDateFilter('upcoming')}
+              >
+                Próximos
+              </button>
+              <button
+                type="button"
+                className={`filter-pill ${dateFilter === 'past' ? 'is-active' : ''}`}
+                onClick={() => setDateFilter('past')}
+              >
+                Passados
+              </button>
+            </div>
+          </div>
+        )}
+
         {loading ? (
           <div className="status-card" role="status">
             <span className="loading-indicator" aria-hidden="true" />
@@ -368,9 +576,14 @@ export default function Dashboard() {
               </button>
             )}
           </div>
+        ) : filteredEvents.length === 0 ? (
+          <div className="empty-state">
+            <h2>Nenhum evento encontrado</h2>
+            <p>Tente ajustar o termo de busca ou o filtro selecionado.</p>
+          </div>
         ) : (
           <ul className="event-list">
-            {events.map((item) => (
+            {filteredEvents.map((item) => (
               <li className="event-card" key={item.id}>
                 <div className="event-date" aria-label={formatEventDate(item.eventDate)}>
                   <span>{item.eventDate?.slice(8, 10) || '--'}</span>
@@ -384,7 +597,11 @@ export default function Dashboard() {
                 </div>
                 <div className="event-details">
                   <h2>{item.eventName}</h2>
-                  <p className="event-full-date">{formatEventDate(item.eventDate)}</p>
+                  <p className="event-full-date">
+                    {formatEventDate(item.eventDate)}
+                    {item.eventTime ? ` às ${item.eventTime.slice(0, 5)}` : ''}
+                    {item.notifyEnabled === false ? ' · Sem lembrete' : ''}
+                  </p>
                   {item.description && <p className="event-description">{item.description}</p>}
                 </div>
                 <div className="event-actions">

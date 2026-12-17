@@ -12,4 +12,8 @@ public interface UserRepository extends MongoRepository<User, String> {
     Optional<User> findByEmail(String email);
 
     Optional<User> findByVerificationToken(String verificationToken);
+
+    Optional<User> findByPasswordResetToken(String passwordResetToken);
+
+    Optional<User> findByPaymentSubscriptionId(String paymentSubscriptionId);
 }

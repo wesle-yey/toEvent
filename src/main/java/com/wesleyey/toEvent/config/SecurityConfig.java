@@ -53,7 +53,7 @@ public class SecurityConfig {
                             .filter(s -> !s.isEmpty())
                             .toList();
                     cfg.setAllowedOrigins(origins);
-                    cfg.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+                    cfg.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
                     cfg.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
                     cfg.setExposedHeaders(List.of("Retry-After"));
                     cfg.setAllowCredentials(true);
@@ -67,12 +67,17 @@ public class SecurityConfig {
                     authorize.requestMatchers(HttpMethod.GET, "/", "/health").permitAll();
                     authorize.requestMatchers(HttpMethod.HEAD, "/", "/health").permitAll();
 
-                    // Endpoints públicos de autenticação
+                    // Endpoints públicos de autenticação, opt-out por link e webhooks assinados
                     authorize.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll();
                     authorize.requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll();
                     authorize.requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll();
                     authorize.requestMatchers(HttpMethod.POST, "/api/auth/verify-email").permitAll();
                     authorize.requestMatchers(HttpMethod.POST, "/api/auth/resend-verification").permitAll();
+                    authorize.requestMatchers(HttpMethod.POST, "/api/auth/forgot-password").permitAll();
+                    authorize.requestMatchers(HttpMethod.POST, "/api/auth/reset-password").permitAll();
+                    authorize.requestMatchers(HttpMethod.POST, "/api/notifications/opt-out").permitAll();
+                    authorize.requestMatchers(HttpMethod.POST, "/api/notifications/dispatch").permitAll();
+                    authorize.requestMatchers(HttpMethod.POST, "/api/payments/webhooks/**").permitAll();
 
                     // Documentação Swagger: liberada apenas quando explicitamente habilitada (ex: dev)
                     if (swaggerEnabled) {

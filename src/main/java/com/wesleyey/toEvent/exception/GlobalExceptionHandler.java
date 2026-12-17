@@ -36,6 +36,14 @@ public class GlobalExceptionHandler {
         ));
     }
 
+    @ExceptionHandler(PremiumFeatureRequiredException.class)
+    public ResponseEntity<Map<String, Object>> handlePremiumFeatureRequired(PremiumFeatureRequiredException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                "error", "PREMIUM_REQUIRED",
+                "message", ex.getMessage()
+        ));
+    }
+
     @ExceptionHandler(UserAlreadyExistsException.class)
     public ResponseEntity<Map<String, Object>> handleUserAlreadyExists(UserAlreadyExistsException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
