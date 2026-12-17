@@ -28,7 +28,7 @@ public class UserDTO {
 
 public UserDTO(@NotBlank String name,
                @NotBlank @Email String email,
-               @NotBlank @Size(min = 8) String password) {
+               @NotBlank @Size(min = 8, max = 64) String password) {
     this.name = name;
     this.email = email;
     this.password = password;

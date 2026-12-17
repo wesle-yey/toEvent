@@ -1,7 +1,9 @@
 package com.wesleyey.toEvent.controllers;
 
 import com.wesleyey.toEvent.DTOs.AuthenticationDTO;
+import com.wesleyey.toEvent.DTOs.ForgotPasswordDTO;
 import com.wesleyey.toEvent.DTOs.ResendVerificationDTO;
+import com.wesleyey.toEvent.DTOs.ResetPasswordDTO;
 import com.wesleyey.toEvent.DTOs.UserDTO;
 import com.wesleyey.toEvent.DTOs.UserResponseDTO;
 import com.wesleyey.toEvent.DTOs.VerifyEmailDTO;
@@ -102,6 +104,22 @@ public class AuthController {
                 .header(HttpHeaders.SET_COOKIE, authCookieService.createVerificationBrowser(browserCode).toString())
                 .body(Map.of("message", "Se o e-mail estiver cadastrado e pendente de verificação, um novo link foi enviado. "
                         + "Por segurança, só é possível pedir um novo link a cada minuto."));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Map<String, String>> forgotPassword(@RequestBody @Valid ForgotPasswordDTO data) {
+        userService.requestPasswordReset(data.email());
+        return ResponseEntity.ok(Map.of(
+                "message", "Se houver uma conta ativa para este e-mail, enviaremos um link para redefinir sua senha."
+        ));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Map<String, String>> resetPassword(@RequestBody @Valid ResetPasswordDTO data) {
+        userService.resetPassword(data.token(), data.newPassword());
+        return ResponseEntity.ok(Map.of(
+                "message", "Senha redefinida com sucesso! Entre com sua nova senha."
+        ));
     }
 
     private static String newBrowserCode() {

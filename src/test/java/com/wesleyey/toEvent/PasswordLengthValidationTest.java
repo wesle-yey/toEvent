@@ -1,6 +1,8 @@
 package com.wesleyey.toEvent;
 
 import com.wesleyey.toEvent.DTOs.AuthenticationDTO;
+import com.wesleyey.toEvent.DTOs.ChangePasswordDTO;
+import com.wesleyey.toEvent.DTOs.ResetPasswordDTO;
 import com.wesleyey.toEvent.DTOs.UserDTO;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
@@ -105,6 +107,62 @@ class PasswordLengthValidationTest {
         AuthenticationDTO login = new AuthenticationDTO("maria@exemplo.com", "a".repeat(73));
 
         assertEquals(Set.of("E-mail ou senha inválidos."), messages(validator.validate(login)));
+    }
+
+    // ----- Redefinição de senha -----
+
+    @Test
+    void resetPasswordAcceptsPasswordAtMaximumLength() {
+        ResetPasswordDTO reset = new ResetPasswordDTO("token-valido", "a".repeat(64));
+
+        assertTrue(validator.validate(reset).isEmpty());
+    }
+
+    @Test
+    void resetPasswordRejectsPasswordOverMaximumLength() {
+        ResetPasswordDTO reset = new ResetPasswordDTO("token-valido", "a".repeat(65));
+
+        assertEquals(Set.of("A nova senha deve ter entre 8 e 64 caracteres."), messages(validator.validate(reset)));
+    }
+
+    @Test
+    void resetPasswordRejectsPasswordUnderCharacterLimitButOver72Bytes() {
+        String password = EMOJI.repeat(19); // 38 caracteres, mas 76 bytes
+
+        ResetPasswordDTO reset = new ResetPasswordDTO("token-valido", password);
+
+        assertFalse(validator.validate(reset).isEmpty());
+        assertTrue(messages(validator.validate(reset)).stream().anyMatch(message -> message.contains("longa demais")));
+    }
+
+    // ----- Troca de senha -----
+
+    @Test
+    void changePasswordAcceptsNewPasswordAtMaximumLength() {
+        ChangePasswordDTO change = new ChangePasswordDTO("senha-atual", "a".repeat(64));
+
+        assertTrue(validator.validate(change).isEmpty());
+    }
+
+    @Test
+    void changePasswordRejectsNewPasswordOverMaximumLength() {
+        ChangePasswordDTO change = new ChangePasswordDTO("senha-atual", "a".repeat(65));
+
+        assertEquals(Set.of("A nova senha deve ter entre 8 e 64 caracteres."), messages(validator.validate(change)));
+    }
+
+    @Test
+    void changePasswordRejectsNewPasswordOver72Bytes() {
+        ChangePasswordDTO change = new ChangePasswordDTO("senha-atual", EMOJI.repeat(19));
+
+        assertTrue(messages(validator.validate(change)).stream().anyMatch(message -> message.contains("longa demais")));
+    }
+
+    @Test
+    void changePasswordRejectsCurrentPasswordOver72Bytes() {
+        ChangePasswordDTO change = new ChangePasswordDTO("a".repeat(73), "novaSenha123");
+
+        assertEquals(Set.of("Senha atual inválida."), messages(validator.validate(change)));
     }
 
     private static <T> Set<String> messages(Set<ConstraintViolation<T>> violations) {

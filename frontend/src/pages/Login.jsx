@@ -217,7 +217,15 @@ export default function Login() {
               maxLength={registering ? 64 : undefined}
               required
             />
-            {registering && <small className="field-hint">Use de 8 a 64 caracteres.</small>}
+            {registering ? (
+              <small className="field-hint">Use de 8 a 64 caracteres.</small>
+            ) : (
+              <div style={{ textAlign: 'right', marginTop: '2px' }}>
+                <Link to="/forgot-password" className="text-button" style={{ fontSize: '12px', textDecoration: 'none' }}>
+                  Esqueci minha senha
+                </Link>
+              </div>
+            )}
           </label>
 
           {error && (
